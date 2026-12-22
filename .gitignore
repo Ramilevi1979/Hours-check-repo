@@ -1,0 +1,7 @@
+names.csv
+*.htm
+*.html
+!index.html
+*.xlsx
+seen.json
+summary.*
