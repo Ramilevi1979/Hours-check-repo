@@ -116,16 +116,23 @@ function check(rows){
  }
  const o=Object.values(ov).map(x=>{x.iv.sort((a,b)=>a[0]-b[0]);let tot=0,end=-1e18;x.iv.forEach(([a,b])=>{if(b>end){tot+=b-Math.max(a,end);end=b}});
    const l=[...x.rows].sort((a,b)=>a.s-b.s);
-   let cand=null;
-   for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++)if(l[i].s===l[j].s&&l[i].e===l[j].e)cand=l[i].c>l[j].c?l[i]:l[j];
-   if(!cand){const sc=r=>l.reduce((s,q)=>q===r?s:s+Math.max(0,Math.min(r.e,q.e)-Math.max(r.s,q.s)),0);
-     cand=l.reduce((m,r)=>{const a=sc(r),b=sc(m);
-       return a!==b?(a>b?r:m):(isTravel(r.at)!==isTravel(m.at)?(isTravel(r.at)?r:m):(r.e-r.s<m.e-m.s?r:m))});}
-   return {k:x.k,pn:x.pn,d:x.d,h:hrs(tot),orders:[...new Set(l.map(r=>r.o))],confs:l.map(r=>r.c),cancel:[cand.c],txt:"חפיפה של "+hrs(tot)+" שעות",html:"<b>חפיפה של "+hrs(tot)+" שעות</b><br>"+l.map(r=>esc(r.o)+": "+range(r.s,r.e)).join("<br>")}});
+   const rest=[...l],cancel=[];
+   while(true){const pairs=[];
+     for(let i=0;i<rest.length;i++)for(let j=i+1;j<rest.length;j++)
+       if(Math.min(rest[i].e,rest[j].e)>Math.max(rest[i].s,rest[j].s))pairs.push([rest[i],rest[j]]);
+     if(!pairs.length)break;
+     const exact=pairs.filter(([a,b])=>a.s===b.s&&a.e===b.e).map(([a,b])=>a.c>b.c?a:b);
+     let cand;
+     if(exact.length)cand=exact[0];
+     else{const sc=r=>rest.reduce((s,q)=>q===r?s:s+Math.max(0,Math.min(r.e,q.e)-Math.max(r.s,q.s)),0);
+       cand=rest.reduce((m,r)=>{const a=sc(r),b=sc(m);
+         return a!==b?(a>b?r:m):(isTravel(r.at)!==isTravel(m.at)?(isTravel(r.at)?r:m):(r.c>m.c?r:m))});}
+     cancel.push(cand.c);rest.splice(rest.indexOf(cand),1);}
+   return {k:x.k,pn:x.pn,d:x.d,h:hrs(tot),orders:[...new Set(l.map(r=>r.o))],confs:l.map(r=>r.c),cancel,txt:"חפיפה של "+hrs(tot)+" שעות",html:"<b>חפיפה של "+hrs(tot)+" שעות</b><br>"+l.map(r=>esc(r.o)+": "+range(r.s,r.e)).join("<br>")}});
  // חפיפה שנגרמה כנראה מתאריך שגוי: מקרה אחד לטיפול, עם הערת ההסבר -- בלי כפילות
  for(let i=dt.length-1;i>=0;i--){const f=dt[i];if(!f.k.startsWith("w"))continue;
    const host=o.find(x=>x.pn===f.pn&&x.confs.includes(f.confs[1]));
-   if(host){host.txt+=" | "+f.txt;host.html+="<br>"+esc(f.txt);host.cancel=[f.confs[1]];dt.splice(i,1)}}
+   if(host){host.txt+=" | "+f.txt;host.html+="<br>"+esc(f.txt);host.cancel=[f.confs[1],...(host.cancel||[]).filter(c=>c!==f.confs[1])];dt.splice(i,1)}}
  o.forEach(x=>{if(x.cancel){x.txt+=" | לביטול: "+x.cancel.join(", ");x.html+="<br><b>לביטול: "+esc(x.cancel.join(", "))+"</b>"}});
  const sort=(a,b)=>name(a.pn).localeCompare(name(b.pn))||a.d-b.d;
  return [o.sort(sort),dt.sort(sort)];

@@ -97,22 +97,26 @@ def check(rows):
         for a, b in sorted(x['iv']):
             if b > end: tot += b - max(a, end); end = b
         l = sorted(x['rows'].values(), key=lambda r: r['s'])
-        # מועמד לביטול: כפילות מדויקת -> המאוחר; נסיעה מול עבודה -> הנסיעה; אחרת הקצר
-        cand = None
-        for i, a in enumerate(l):
-            for b in l[i + 1:]:
-                if a['s'] == b['s'] and a['e'] == b['e']: cand = max(a, b, key=lambda r: r['c'])
-        if cand is None:
-            # השורה שביטולה פותר את החפיפה: תרומת החפיפה הגדולה ביותר; שוויון -> נסיעה, ואז הקצרה
-            score = {r['c']: sum(max(0, min(r['e'], q['e']) - max(r['s'], q['s'])) for q in l if q is not r) for r in l}
-            cand = max(l, key=lambda r: (score[r['c']], is_travel(r['at']), -(r['e'] - r['s'])))
-        out.append(dict(kind='overlap', pn=pn, day=day, orders=list(orders), confs=[r['c'] for r in l], cancel=[cand['c']],
+        # רשימת ביטול: בחירה חמדנית -- בכל צעד השורה עם תרומת החפיפה הגדולה ביותר,
+        # עד שלא נשארת חפיפה. כפילות מדויקת -> המאוחרת; שוויון -> נסיעה, ואז הקצרה.
+        rest, cancel = list(l), []
+        while True:
+            pairs = [(a, b) for i, a in enumerate(rest) for b in rest[i + 1:]
+                     if min(a['e'], b['e']) > max(a['s'], b['s'])]
+            if not pairs: break
+            exact = [max(a, b, key=lambda r: r['c']) for a, b in pairs if a['s'] == b['s'] and a['e'] == b['e']]
+            if exact: cand = exact[0]
+            else:
+                score = {r['c']: sum(max(0, min(r['e'], q['e']) - max(r['s'], q['s'])) for q in rest if q is not r) for r in rest}
+                cand = max(rest, key=lambda r: (score[r['c']], is_travel(r['at']), int(r['c'])))
+            cancel.append(cand['c']); rest.remove(cand)
+        out.append(dict(kind='overlap', pn=pn, day=day, orders=list(orders), confs=[r['c'] for r in l], cancel=cancel,
                         text=f"חפיפה של {hrs(tot)} שעות: " + "; ".join(f"{r['o']} {ft(r['s'])}-{'24:00' if r['e'] % 1440 == 0 else ft(r['e'])}" for r in l)))
     # חפיפה שנגרמה כנראה מתאריך שגוי: מקרה אחד לטיפול, עם הערת ההסבר -- בלי כפילות
     keep = []
     for f in dtf:
         host = next((x for x in out if f['kind'] == 'wrongdate' and x['pn'] == f['pn'] and f['confs'][1] in x['confs']), None)
-        if host: host['text'] += ' | ' + f['text']; host['cancel'] = [f['confs'][1]]
+        if host: host['text'] += ' | ' + f['text']; host['cancel'] = [f['confs'][1]] + [c for c in host.get('cancel', []) if c != f['confs'][1]]
         else: keep.append(f)
     dtf = keep
     for f in out:
