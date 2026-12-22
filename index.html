@@ -117,6 +117,10 @@ function check(rows){
  const o=Object.values(ov).map(x=>{x.iv.sort((a,b)=>a[0]-b[0]);let tot=0,end=-1e18;x.iv.forEach(([a,b])=>{if(b>end){tot+=b-Math.max(a,end);end=b}});
    const l=[...x.rows].sort((a,b)=>a.s-b.s);
    return {k:x.k,pn:x.pn,d:x.d,h:hrs(tot),orders:[...new Set(l.map(r=>r.o))],confs:l.map(r=>r.c),txt:"חפיפה של "+hrs(tot)+" שעות",html:"<b>חפיפה של "+hrs(tot)+" שעות</b><br>"+l.map(r=>esc(r.o)+": "+range(r.s,r.e)).join("<br>")}});
+ // חפיפה שנגרמה כנראה מתאריך שגוי: מקרה אחד לטיפול, עם הערת ההסבר -- בלי כפילות
+ for(let i=dt.length-1;i>=0;i--){const f=dt[i];if(!f.k.startsWith("w"))continue;
+   const host=o.find(x=>x.pn===f.pn&&x.confs.includes(f.confs[1]));
+   if(host){host.txt+=" | "+f.txt;host.html+="<br>"+esc(f.txt);dt.splice(i,1)}}
  const sort=(a,b)=>name(a.pn).localeCompare(name(b.pn))||a.d-b.d;
  return [o.sort(sort),dt.sort(sort)];
 }

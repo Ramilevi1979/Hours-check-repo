@@ -99,6 +99,13 @@ def check(rows):
         l = sorted(x['rows'].values(), key=lambda r: r['s'])
         out.append(dict(kind='overlap', pn=pn, day=day, orders=list(orders), confs=[r['c'] for r in l],
                         text=f"חפיפה של {hrs(tot)} שעות: " + "; ".join(f"{r['o']} {ft(r['s'])}-{'24:00' if r['e'] % 1440 == 0 else ft(r['e'])}" for r in l)))
+    # חפיפה שנגרמה כנראה מתאריך שגוי: מקרה אחד לטיפול, עם הערת ההסבר -- בלי כפילות
+    keep = []
+    for f in dtf:
+        host = next((x for x in out if f['kind'] == 'wrongdate' and x['pn'] == f['pn'] and f['confs'][1] in x['confs']), None)
+        if host: host['text'] += ' | ' + f['text']
+        else: keep.append(f)
+    dtf = keep
     for f in out + dtf: f['id'] = f"{f['kind']}|{f['pn']}|{f['day']}|{','.join(sorted(f['confs']))}"
     return sorted(out + dtf, key=lambda f: (f['pn'], f['day']))
 
