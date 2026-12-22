@@ -137,7 +137,7 @@ function check(rows){
    if(host){host.txt+=" | "+f.txt;host.html+="<br>"+esc(f.txt);host.cancel=(host.cancel||[]).filter(c=>c.c!==f.confs[1]).length?(host.cancel||[]).filter(c=>c.c!==f.confs[1]):host.cancel;dt.splice(i,1)}}
  o.forEach(x=>{if(x.cancel&&x.cancel.length){const s=x.cancel.map(c=>c.c+" ("+c.h+" שעות מתוך "+c.total+")").join(", ");
    x.txt+=" | לביטול: "+s;x.html+="<br><b>לביטול: "+esc(s)+"</b>"}});
- const canc=o.flatMap(x=>(x.cancel||[]).map(c=>({k:"c"+c.c,pn:x.pn,d:x.d,orders:[c.o],confs:[c.c],
+ const canc=o.flatMap(x=>(x.cancel||[]).map(c=>({k:"c"+c.c,pn:x.pn,d:x.d,orders:[c.o],confs:[c.c],ch:c.h,ctotal:c.total,
    txt:"קונפרמציה מומלצת לביטול "+c.c+" — "+c.h+" שעות מתוך "+c.total,
    html:"<b>קונפרמציה לביטול: "+esc(c.c)+"</b><br>שעות מומלצות לביטול: <b>"+c.h+"</b> מתוך "+c.total})));
  const sort=(a,b)=>name(a.pn).localeCompare(name(b.pn))||a.d-b.d;
@@ -168,5 +168,7 @@ $("msg").onclick=()=>{const pn=$("emp").value;if(!pn){alert("בוחרים קוד
  const t="שלום "+name(pn)+",\nנמצאו חריגות בדיווחי השעות שלך:\n"+l.map(x=>"• "+fd(x.d)+", קריאה "+x.orders.join(" + ")+": "+x.txt).join("\n")+"\nנא לבדוק ולעדכן אותנו בתאריכים ובשעות הנכונים. תודה";
  const fb=()=>prompt("להעתקה: Ctrl+C",t);navigator.clipboard?navigator.clipboard.writeText(t).then(()=>alert("ההודעה הועתקה"),fb):fb()};
 $("xls").onclick=()=>{const wb=XLSX.utils.book_new();["חפיפות","תאריך ונסיעה"].forEach((n,i)=>{const ws=XLSX.utils.aoa_to_sheet([["מהנדס","מספר אישי","תאריך","מה נמצא","קריאות","קונפרמציות","טופל"]].concat(LISTS[i].map(x=>[name(x.pn),x.pn,fd(x.d),x.txt,x.orders.join(", "),x.confs.join(", "),done.has(x.k)?"✓":""])));ws["!cols"]=[22,12,12,50,28,40,8].map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,ws,n)});
+ const cs=XLSX.utils.aoa_to_sheet([["מהנדס","מספר אישי","תאריך","קריאה","קונפרמציה מומלצת לביטול","שעות מומלצות לביטול","מתוך שעות השורה","טופל"]].concat((LISTS[2]||[]).map(x=>[name(x.pn),x.pn,fd(x.d),x.orders[0],x.confs[0],x.ch,x.ctotal,done.has(x.k)?"✓":""])));
+ cs["!cols"]=[22,12,12,16,22,20,16,8].map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,cs,"ביטולים");
  wb.Workbook={Views:[{RTL:true}]};XLSX.writeFile(wb,"hours-check.xlsx")};
 </script></body></html>
