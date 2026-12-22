@@ -109,14 +109,20 @@ def check(rows):
             else:
                 score = {r['c']: sum(max(0, min(r['e'], q['e']) - max(r['s'], q['s'])) for q in rest if q is not r) for r in rest}
                 cand = max(rest, key=lambda r: (score[r['c']], is_travel(r['at']), int(r['c'])))
-            cancel.append(cand['c']); rest.remove(cand)
+            ov_h = sum(max(0, min(cand['e'], q['e']) - max(cand['s'], q['s'])) for q in rest if q is not cand)
+            # שעות החפיפה בפועל (איחוד מרווחים), לא סכום כפול
+            ivs = sorted((max(cand['s'], q['s']), min(cand['e'], q['e'])) for q in rest if q is not cand and min(cand['e'], q['e']) > max(cand['s'], q['s']))
+            tot, end = 0, -1
+            for a_, b_ in ivs:
+                if b_ > end: tot += b_ - max(a_, end); end = b_
+            cancel.append(f"{cand['c']} ({hrs(tot)} שעות מתוך {hrs(cand['e'] - cand['s'])})"); rest.remove(cand)
         out.append(dict(kind='overlap', pn=pn, day=day, orders=list(orders), confs=[r['c'] for r in l], cancel=cancel,
                         text=f"חפיפה של {hrs(tot)} שעות: " + "; ".join(f"{r['o']} {ft(r['s'])}-{'24:00' if r['e'] % 1440 == 0 else ft(r['e'])}" for r in l)))
     # חפיפה שנגרמה כנראה מתאריך שגוי: מקרה אחד לטיפול, עם הערת ההסבר -- בלי כפילות
     keep = []
     for f in dtf:
         host = next((x for x in out if f['kind'] == 'wrongdate' and x['pn'] == f['pn'] and f['confs'][1] in x['confs']), None)
-        if host: host['text'] += ' | ' + f['text']; host['cancel'] = [f['confs'][1]] + [c for c in host.get('cancel', []) if c != f['confs'][1]]
+        if host: host['text'] += ' | ' + f['text']; host['cancel'] = [c for c in host.get('cancel', []) if not c.startswith(f['confs'][1])] or host.get('cancel', [])
         else: keep.append(f)
     dtf = keep
     for f in out:

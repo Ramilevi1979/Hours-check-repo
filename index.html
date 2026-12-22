@@ -127,12 +127,14 @@ function check(rows){
      else{const sc=r=>rest.reduce((s,q)=>q===r?s:s+Math.max(0,Math.min(r.e,q.e)-Math.max(r.s,q.s)),0);
        cand=rest.reduce((m,r)=>{const a=sc(r),b=sc(m);
          return a!==b?(a>b?r:m):(isTravel(r.at)!==isTravel(m.at)?(isTravel(r.at)?r:m):(r.c>m.c?r:m))});}
-     cancel.push(cand.c);rest.splice(rest.indexOf(cand),1);}
+     const ivs=rest.filter(q=>q!==cand).map(q=>[Math.max(cand.s,q.s),Math.min(cand.e,q.e)]).filter(([a,b])=>b>a).sort((x,y)=>x[0]-y[0]);
+     let tot=0,end=-1e18;ivs.forEach(([a,b])=>{if(b>end){tot+=b-Math.max(a,end);end=b}});
+     cancel.push(cand.c+" ("+hrs(tot)+" שעות מתוך "+hrs(cand.e-cand.s)+")");rest.splice(rest.indexOf(cand),1);}
    return {k:x.k,pn:x.pn,d:x.d,h:hrs(tot),orders:[...new Set(l.map(r=>r.o))],confs:l.map(r=>r.c),cancel,txt:"חפיפה של "+hrs(tot)+" שעות",html:"<b>חפיפה של "+hrs(tot)+" שעות</b><br>"+l.map(r=>esc(r.o)+": "+range(r.s,r.e)).join("<br>")}});
  // חפיפה שנגרמה כנראה מתאריך שגוי: מקרה אחד לטיפול, עם הערת ההסבר -- בלי כפילות
  for(let i=dt.length-1;i>=0;i--){const f=dt[i];if(!f.k.startsWith("w"))continue;
    const host=o.find(x=>x.pn===f.pn&&x.confs.includes(f.confs[1]));
-   if(host){host.txt+=" | "+f.txt;host.html+="<br>"+esc(f.txt);host.cancel=[f.confs[1],...(host.cancel||[]).filter(c=>c!==f.confs[1])];dt.splice(i,1)}}
+   if(host){host.txt+=" | "+f.txt;host.html+="<br>"+esc(f.txt);host.cancel=(host.cancel||[]).filter(c=>!c.startsWith(f.confs[1])).length?(host.cancel||[]).filter(c=>!c.startsWith(f.confs[1])):host.cancel;dt.splice(i,1)}}
  o.forEach(x=>{if(x.cancel){x.txt+=" | לביטול: "+x.cancel.join(", ");x.html+="<br><b>לביטול: "+esc(x.cancel.join(", "))+"</b>"}});
  const sort=(a,b)=>name(a.pn).localeCompare(name(b.pn))||a.d-b.d;
  return [o.sort(sort),dt.sort(sort)];
