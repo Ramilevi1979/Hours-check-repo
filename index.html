@@ -106,6 +106,12 @@ function check(rows){
     const flush=()=>{const s=ch[0].s;if(Math.floor((end-1)/1440)>Math.floor(s/1440)){ch.forEach(r=>hit.add(r));
       dt.push({k:"d"+ch[0].c,pn,d:Math.floor(s/1440),orders:[o],confs:ch.map(r=>r.c),h:hrs(end-s),txt:"התחלה "+fd(Math.floor(s/1440))+" "+ft(s)+", סיום "+fd(Math.floor((end-1)/1440))+" "+(end%1440===0?"24:00":ft(end))+" ("+hrs(end-s)+" שעות)"})}};
     for(const r of l.slice(1)){if(r.s<=end&&r.s>=end-1){ch.push(r);end=Math.max(end,r.e)}else{flush();ch=[r];end=r.e}}flush();}
+  // חשד לתאריך שגוי: שורה שמתחילה באותה שעה בדיוק שבה הסתיימה השורה הקודמת באותה קריאה, אבל בתאריך מאוחר יותר
+  for(const o in calls){const l=calls[o];for(let i=1;i<l.length;i++){const a=l[i-1],b=l[i];
+    const pd=a.e>a.s?Math.floor((a.e-1)/1440):Math.floor(a.e/1440);
+    if(b.s>a.e&&Math.floor(b.s/1440)>pd&&b.s%1440===a.e%1440)
+      dt.push({k:"w"+b.c,pn,d:Math.floor(b.s/1440),orders:[o],confs:[a.c,b.c],h:hrs(b.e-b.s),
+        txt:"חשד לתאריך שגוי: מתחיל "+fd(Math.floor(b.s/1440))+" "+ft(b.s)+", בדיוק בשעת הסיום של השורה הקודמת באותה קריאה ב-"+fd(pd)+" — ייתכן שהתאריך האמיתי "+fd(pd)+" ("+hrs(b.e-b.s)+" שעות)"});}}
   g.forEach(r=>{if(!hit.has(r)&&isTravel(r.at)&&r.w>4)dt.push({k:"t"+r.c,pn,d:Math.floor(r.s/1440),orders:[r.o],confs:[r.c],h:r.w,txt:"נסיעה ארוכה: "+r.w+" שעות ("+ft(r.s)+"-"+ft(r.e)+"), לבדוק תאריך"})});
  }
  const o=Object.values(ov).map(x=>{x.iv.sort((a,b)=>a[0]-b[0]);let tot=0,end=-1e18;x.iv.forEach(([a,b])=>{if(b>end){tot+=b-Math.max(a,end);end=b}});

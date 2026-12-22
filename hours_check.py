@@ -79,6 +79,15 @@ def check(rows):
                 if end - 1 <= r['s'] <= end: ch.append(r); end = max(end, r['e'])
                 else: flush(); ch, end = [r], r['e']
             flush()
+        # חשד לתאריך שגוי: שורה שמתחילה באותה שעה בדיוק שבה הסתיימה השורה הקודמת
+        # באותה קריאה, אבל בתאריך מאוחר יותר -- חתימת דיווח רטרואקטיבי שבו המערכת
+        # מילאה את תאריך הדיווח במקום תאריך העבודה האמיתי.
+        for o, l in calls.items():
+            for a, b in zip(l, l[1:]):
+                prev_day = (a['e'] - 1) // 1440 if a['e'] > a['s'] else a['e'] // 1440
+                if b['s'] > a['e'] and b['s'] // 1440 > prev_day and b['s'] % 1440 == a['e'] % 1440:
+                    dtf.append(dict(kind='wrongdate', pn=pn, day=b['s'] // 1440, orders=[o], confs=[a['c'], b['c']],
+                        text=f"חשד לתאריך שגוי: מתחיל {fd(b['s'] // 1440)} {ft(b['s'])}, בדיוק בשעת הסיום של השורה הקודמת באותה קריאה ב-{fd(prev_day)} -- ייתכן שהתאריך האמיתי {fd(prev_day)} ({hrs(b['e'] - b['s'])} שעות)"))
         for r in g:
             if r['c'] not in hit and is_travel(r['at']) and r['w'] > 4:
                 dtf.append(dict(kind='travel', pn=pn, day=r['s'] // 1440, orders=[r['o']], confs=[r['c']], text=f"נסיעה ארוכה: {r['w']} שעות ({ft(r['s'])}-{ft(r['e'])}), לבדוק תאריך"))
