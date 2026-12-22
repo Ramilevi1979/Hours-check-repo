@@ -115,18 +115,18 @@ def check(rows):
             tot, end = 0, -1
             for a_, b_ in ivs:
                 if b_ > end: tot += b_ - max(a_, end); end = b_
-            cancel.append(f"{cand['c']} ({hrs(tot)} שעות מתוך {hrs(cand['e'] - cand['s'])})"); rest.remove(cand)
+            cancel.append(dict(c=cand['c'], o=cand['o'], h=hrs(tot), total=hrs(cand['e'] - cand['s']))); rest.remove(cand)
         out.append(dict(kind='overlap', pn=pn, day=day, orders=list(orders), confs=[r['c'] for r in l], cancel=cancel,
                         text=f"חפיפה של {hrs(tot)} שעות: " + "; ".join(f"{r['o']} {ft(r['s'])}-{'24:00' if r['e'] % 1440 == 0 else ft(r['e'])}" for r in l)))
     # חפיפה שנגרמה כנראה מתאריך שגוי: מקרה אחד לטיפול, עם הערת ההסבר -- בלי כפילות
     keep = []
     for f in dtf:
         host = next((x for x in out if f['kind'] == 'wrongdate' and x['pn'] == f['pn'] and f['confs'][1] in x['confs']), None)
-        if host: host['text'] += ' | ' + f['text']; host['cancel'] = [c for c in host.get('cancel', []) if not c.startswith(f['confs'][1])] or host.get('cancel', [])
+        if host: host['text'] += ' | ' + f['text']; host['cancel'] = [c for c in host.get('cancel', []) if c['c'] != f['confs'][1]] or host.get('cancel', [])
         else: keep.append(f)
     dtf = keep
     for f in out:
-        if f.get('cancel'): f['text'] += ' | לביטול: ' + ', '.join(f['cancel'])
+        if f.get('cancel'): f['text'] += ' | לביטול: ' + ', '.join(f"{c['c']} ({c['h']} שעות מתוך {c['total']})" for c in f['cancel'])
     for f in out + dtf: f['id'] = f"{f['kind']}|{f['pn']}|{f['day']}|{','.join(sorted(f['confs']))}"
     return sorted(out + dtf, key=lambda f: (f['pn'], f['day']))
 
@@ -149,7 +149,10 @@ def main():
     nm = lambda pn: names.get(pn, pn)
     lines = [f"{nm(f['pn'])} ({f['pn']}) | {fd(f['day'])} | קריאות {', '.join(f['orders'])} | {f['text']}" for f in F]
     head = f"בדיקת דיווחי שעות ({rng}): " + (f"{len(F)} חריגות חדשות" if F else "לא נמצאו חריגות חדשות")
-    open(a.out + '.txt', 'w', encoding='utf-8').write(head + "\n" + "\n".join(lines) + "\n")
+    canc = [f"{nm(f['pn'])} ({f['pn']}) | {fd(f['day'])} | קונפרמציה לביטול {c['c']} | קריאה {c['o']} | שעות לביטול {c['h']} מתוך {c['total']}"
+            for f in F for c in f.get('cancel', [])]
+    open(a.out + '.txt', 'w', encoding='utf-8').write(head + "\n" + "\n".join(lines) +
+        ("\n\nביטולים מומלצים:\n" + "\n".join(canc) if canc else "") + "\n")
     tr = ''.join(f"<tr><td>{html.escape(nm(f['pn']))}<br><small>{f['pn']}</small></td><td>{fd(f['day'])}</td><td>{'<br>'.join(f['orders'])}</td><td>{html.escape(f['text'])}</td><td>{'<br>'.join(f['confs'])}</td></tr>" for f in F)
     open(a.out + '.html', 'w', encoding='utf-8').write(f'<html dir="rtl"><body style="font-family:Arial"><h3>{html.escape(head)}</h3>' + (f'<table border="1" cellpadding="6" style="border-collapse:collapse"><tr><th>מהנדס</th><th>תאריך</th><th>קריאות</th><th>מה נמצא</th><th>קונפרמציות</th></tr>{tr}</table>' if F else '') + '</body></html>')
     json.dump(dict(new=len(F), total=total, range=rng), open(a.out + '.json', 'w'))

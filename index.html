@@ -20,7 +20,7 @@ tr.done td{opacity:.4}.n{direction:ltr;unicode-bidi:isolate;display:inline-block
 <div class="bar"><label>👥 שמות עובדים (אופציונלי): <input type="file" id="names" accept=".csv,.txt"></label><small id="nmsg"></small></div>
 <div id="err"></div>
 <section id="res" hidden>
-<div class="bar"><button id="t0" aria-pressed="true"></button><button id="t1" aria-pressed="false"></button>
+<div class="bar"><button id="t0" aria-pressed="true"></button><button id="t1" aria-pressed="false"></button><button id="t2" aria-pressed="false"></button>
 <select id="emp"></select><button id="msg">העתקת הודעה למהנדס</button><button id="xls">ייצוא לאקסל</button></div>
 <p id="info"></p>
 <div class="wrap"><table><thead><tr><th>✓</th><th>מהנדס</th><th>תאריך</th><th>מה נמצא</th><th>קריאות</th><th>קונפרמציות</th></tr></thead><tbody id="tb"></tbody></table></div>
@@ -129,21 +129,25 @@ function check(rows){
          return a!==b?(a>b?r:m):(isTravel(r.at)!==isTravel(m.at)?(isTravel(r.at)?r:m):(r.c>m.c?r:m))});}
      const ivs=rest.filter(q=>q!==cand).map(q=>[Math.max(cand.s,q.s),Math.min(cand.e,q.e)]).filter(([a,b])=>b>a).sort((x,y)=>x[0]-y[0]);
      let tot=0,end=-1e18;ivs.forEach(([a,b])=>{if(b>end){tot+=b-Math.max(a,end);end=b}});
-     cancel.push(cand.c+" ("+hrs(tot)+" שעות מתוך "+hrs(cand.e-cand.s)+")");rest.splice(rest.indexOf(cand),1);}
+     cancel.push({c:cand.c,o:cand.o,h:hrs(tot),total:hrs(cand.e-cand.s)});rest.splice(rest.indexOf(cand),1);}
    return {k:x.k,pn:x.pn,d:x.d,h:hrs(tot),orders:[...new Set(l.map(r=>r.o))],confs:l.map(r=>r.c),cancel,txt:"חפיפה של "+hrs(tot)+" שעות",html:"<b>חפיפה של "+hrs(tot)+" שעות</b><br>"+l.map(r=>esc(r.o)+": "+range(r.s,r.e)).join("<br>")}});
  // חפיפה שנגרמה כנראה מתאריך שגוי: מקרה אחד לטיפול, עם הערת ההסבר -- בלי כפילות
  for(let i=dt.length-1;i>=0;i--){const f=dt[i];if(!f.k.startsWith("w"))continue;
    const host=o.find(x=>x.pn===f.pn&&x.confs.includes(f.confs[1]));
-   if(host){host.txt+=" | "+f.txt;host.html+="<br>"+esc(f.txt);host.cancel=(host.cancel||[]).filter(c=>!c.startsWith(f.confs[1])).length?(host.cancel||[]).filter(c=>!c.startsWith(f.confs[1])):host.cancel;dt.splice(i,1)}}
- o.forEach(x=>{if(x.cancel){x.txt+=" | לביטול: "+x.cancel.join(", ");x.html+="<br><b>לביטול: "+esc(x.cancel.join(", "))+"</b>"}});
+   if(host){host.txt+=" | "+f.txt;host.html+="<br>"+esc(f.txt);host.cancel=(host.cancel||[]).filter(c=>c.c!==f.confs[1]).length?(host.cancel||[]).filter(c=>c.c!==f.confs[1]):host.cancel;dt.splice(i,1)}}
+ o.forEach(x=>{if(x.cancel&&x.cancel.length){const s=x.cancel.map(c=>c.c+" ("+c.h+" שעות מתוך "+c.total+")").join(", ");
+   x.txt+=" | לביטול: "+s;x.html+="<br><b>לביטול: "+esc(s)+"</b>"}});
+ const canc=o.flatMap(x=>(x.cancel||[]).map(c=>({k:"c"+c.c,pn:x.pn,d:x.d,orders:[c.o],confs:[c.c],
+   txt:"קונפרמציה מומלצת לביטול "+c.c+" — "+c.h+" שעות מתוך "+c.total,
+   html:"<b>קונפרמציה לביטול: "+esc(c.c)+"</b><br>שעות מומלצות לביטול: <b>"+c.h+"</b> מתוך "+c.total})));
  const sort=(a,b)=>name(a.pn).localeCompare(name(b.pn))||a.d-b.d;
- return [o.sort(sort),dt.sort(sort)];
+ return [o.sort(sort),dt.sort(sort),canc.sort(sort)];
 }
 const name=pn=>NAMES[pn]||pn;
 const view=()=>LISTS[tab].filter(x=>!$("emp").value||x.pn===$("emp").value);
 function render(){
- $("t0").textContent="חפיפות ("+LISTS[0].length+")";$("t1").textContent="תאריך / נסיעה חשודים ("+LISTS[1].length+")";
- $("t0").setAttribute("aria-pressed",tab===0);$("t1").setAttribute("aria-pressed",tab===1);
+ $("t0").textContent="חפיפות ("+LISTS[0].length+")";$("t1").textContent="תאריך / נסיעה חשודים ("+LISTS[1].length+")";$("t2").textContent="ביטולים ("+(LISTS[2]?LISTS[2].length:0)+")";
+ $("t0").setAttribute("aria-pressed",tab===0);$("t1").setAttribute("aria-pressed",tab===1);$("t2").setAttribute("aria-pressed",tab===2);
  const v=view();
  $("info").textContent=RANGE+(v.length?v.length+" מקרים לטיפול":"לא נמצאו חריגות 🎉");
  $("tb").innerHTML=v.map(x=>'<tr class="'+(done.has(x.k)?"done":"")+'"><td><input type="checkbox" data-k="'+esc(x.k)+'" '+(done.has(x.k)?"checked":"")+'></td><td>'+esc(name(x.pn))+'<br><small>'+esc(x.pn)+'</small></td><td>'+fd(x.d)+'</td><td>'+(x.html||esc(x.txt))+'</td><td>'+x.orders.map(esc).join("<br>")+'</td><td>'+x.confs.map(esc).join("<br>")+'</td></tr>').join("");
@@ -157,7 +161,7 @@ function load(f){$("err").textContent="";const r=new FileReader();r.onload=()=>{
   fill();$("res").hidden=false;render()}catch(e){$("res").hidden=true;$("err").textContent=e.message}};r.readAsArrayBuffer(f)}
 $("file").onchange=e=>{e.target.files[0]&&load(e.target.files[0]);e.target.value=""};
 ["dragover","dragleave","drop"].forEach(t=>$("drop").addEventListener(t,e=>{e.preventDefault();$("drop").classList.toggle("over",t==="dragover");if(t==="drop")load(e.dataTransfer.files[0])}));
-$("t0").onclick=()=>{tab=0;render()};$("t1").onclick=()=>{tab=1;render()};$("emp").onchange=render;
+$("t0").onclick=()=>{tab=0;render()};$("t1").onclick=()=>{tab=1;render()};$("t2").onclick=()=>{tab=2;render()};$("emp").onchange=render;
 $("tb").onchange=e=>{const k=e.target.dataset.k;e.target.checked?done.add(k):done.delete(k);render()};
 $("msg").onclick=()=>{const pn=$("emp").value;if(!pn){alert("בוחרים קודם מהנדס ברשימה");return}
  const l=LISTS.flat().filter(x=>x.pn===pn&&!done.has(x.k));
